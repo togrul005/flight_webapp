@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flight Analytics</title>
+
+    <!-- Chart.js (no build step needed) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <style>
+      :root{
+        --bg: #0b1020;
+        --panel: rgba(255,255,255,0.06);
+        --panel-2: rgba(255,255,255,0.10);
+        --text: rgba(255,255,255,0.92);
+        --muted: rgba(255,255,255,0.70);
+        --border: rgba(255,255,255,0.14);
+        --shadow: 0 18px 60px rgba(0,0,0,0.35);
+        --radius: 16px;
+        --accent: #7c3aed; /* violet */
+        --accent2: #22c55e; /* green */
+        --warn: #f59e0b; /* amber */
+      }
+
+      * { box-sizing: border-box; }
+      body{
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        background: radial-gradient(1000px 500px at 18% 10%, rgba(124,58,237,0.22), transparent 55%),
+                    radial-gradient(900px 520px at 82% 20%, rgba(34,197,94,0.18), transparent 60%),
+                    radial-gradient(900px 600px at 55% 85%, rgba(245,158,11,0.12), transparent 55%),
+                    var(--bg);
+        color: var(--text);
+      }
+
+      header{
+        padding: 26px 18px 18px;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0));
+        position: sticky;
+        top: 0;
+        backdrop-filter: blur(10px);
+        z-index: 10;
+      }
+
+      .wrap{
+        max-width: 2000px;
+        margin: 0 auto;
+      }
+
+      .title-row{
+        display:flex;
+        gap: 14px;
+        align-items: baseline;
+        flex-wrap: wrap;
+        justify-content: space-between;
+      }
+
+      h1{
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: 0.2px;
+      }
+
+      .sub{
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      main{ padding: 18px 18px 36px; }
+
+      .grid{
+        display:grid;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      @media (min-width: 900px){
+        .grid{ grid-template-columns: 1.15fr 0.85fr; }
+      }
+
+      .card{
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .card-h{
+        padding: 14px 14px 10px;
+        border-bottom: 1px solid var(--border);
+        display:flex;
+        align-items:center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .card-h h2{
+        margin: 0;
+        font-size: 16px;
+        font-weight: 650;
+      }
+
+      .card-b{ padding: 14px; }
+
+      .controls{
+        display:flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      button{
+        appearance: none;
+        border: 1px solid rgba(255,255,255,0.16);
+        background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.06));
+        color: var(--text);
+        padding: 10px 12px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: transform .08s ease, border-color .12s ease, background .12s ease;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+      }
+      button:hover{
+        transform: translateY(-1px);
+        border-color: rgba(255,255,255,0.28);
+      }
+      button:active{ transform: translateY(0px); }
+
+      button.primary{
+        border-color: rgba(124,58,237,0.55);
+        background: linear-gradient(180deg, rgba(124,58,237,0.55), rgba(124,58,237,0.22));
+      }
+      button.good{
+        border-color: rgba(34,197,94,0.55);
+        background: linear-gradient(180deg, rgba(34,197,94,0.55), rgba(34,197,94,0.22));
+      }
+      button.warn{
+        border-color: rgba(245,158,11,0.60);
+        background: linear-gradient(180deg, rgba(245,158,11,0.55), rgba(245,158,11,0.20));
+      }
+
+      .status{
+        color: var(--muted);
+        font-size: 13px;
+        display:flex;
+        align-items:center;
+        gap: 10px;
+        min-height: 18px;
+      }
+
+      .pill{
+        display:inline-flex;
+        align-items:center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.06);
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .dot{
+        width: 8px;
+        height: 8px;
+        border-radius: 99px;
+        background: var(--accent);
+        box-shadow: 0 0 0 3px rgba(124,58,237,0.18);
+      }
+
+      .chart-wrap{
+        position: relative;
+        height: 360px;
+      }
+
+      @media (min-width: 900px){
+        .chart-wrap{ height: 420px; }
+      }
+
+      table{
+        width: 100%;
+        border-collapse: collapse;
+        overflow: hidden;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,0.04);
+      }
+      th, td{
+        padding: 10px 10px;
+        border-bottom: 1px solid rgba(255,255,255,0.10);
+        vertical-align: top;
+        text-align: left;
+        font-size: 13px;
+      }
+      th{
+        position: sticky;
+        top: 0;
+        background: rgba(255,255,255,0.08);
+        color: rgba(255,255,255,0.9);
+        font-weight: 700;
+      }
+      tr:hover td{ background: rgba(255,255,255,0.05); }
+
+      .table-scroll{
+        max-height: 520px;
+        overflow: auto;
+        border-radius: 14px;
+      }
+
+      .hint{
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.4;
+      }
+
+      a{ color: rgba(255,255,255,0.9); }
+      code{
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 12px;
+        color: rgba(255,255,255,0.9);
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="title-row">
+          <div>
+            <h1>Flight Analytics</h1>
+            <div class="sub">Interactive charts + tables powered by MongoDB aggregations</div>
+          </div>
+          <div class="pill" title="API served by Express">
+            <span class="dot"></span>
+            <span>Live API</span>
+            <span>•</span>
+            <span><code>/api/*</code></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap grid">
+        <section class="card">
+          <div class="card-h">
+            <h2 id="vizTitle">Pick a view</h2>
+            <div class="controls">
+              <button class="primary" onclick="loadBusiestAirports()">Busiest Airports</button>
+              <button class="good" onclick="loadDelayByCarrier()">Delays by Carrier</button>
+              <button class="warn" onclick="loadTopRoutes()">Top Routes</button>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="status" id="status"></div>
+            <div class="chart-wrap">
+              <canvas id="chart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <aside class="card">
+          <div class="card-h">
+            <h2>Data table</h2>
+            <div class="pill" id="rowsPill" style="display:none;">
+              <span>Rows:</span> <span id="rowsCount">0</span>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="hint" style="margin-bottom:10px;">
+              The chart is the “headline”. The table is the “receipt”. Click a button to load fresh results.
+            </div>
+            <div class="table-scroll" id="output"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <script>
+      let currentChart = null;
+
+      function esc(v){
+        // avoid rendering raw HTML from the DB into the page
+        return String(v ?? "").replace(/[&<>"']/g, s => ({
+          "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
+        }[s]));
+      }
+
+      function setStatus(msg, kind="info"){
+        const el = document.getElementById("status");
+        const color = kind === "error" ? "rgba(248,113,113,0.95)" : "rgba(255,255,255,0.75)";
+        el.style.color = color;
+        el.textContent = msg;
+      }
+
+      async function fetchJSON(url) {
+        setStatus("Loading…");
+        const res = await fetch(url);
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          throw new Error("Request failed (" + res.status + "). " + (t ? t.slice(0,140) : ""));
+        }
+        const data = await res.json();
+        document.getElementById("rowsCount").textContent = data.length;
+        document.getElementById("rowsPill").style.display = "inline-flex";
+        setStatus("Loaded " + data.length + " rows");
+        return data;
+      }
+
+      function renderTable(data) {
+        const out = document.getElementById("output");
+        if (!data || data.length === 0) {
+          out.innerHTML = "<div class='hint'>No data returned.</div>";
+          return;
+        }
+        const cols = Object.keys(data[0]);
+
+        let html = "<table><thead><tr>";
+        for (const c of cols) html += "<th>" + esc(c) + "</th>";
+        html += "</tr></thead><tbody>";
+
+        for (const row of data) {
+          html += "<tr>";
+          for (const c of cols) html += "<td>" + esc(row[c]) + "</td>";
+          html += "</tr>";
+        }
+        html += "</tbody></table>";
+        out.innerHTML = html;
+      }
+
+      function destroyChart(){
+        if (currentChart) {
+          currentChart.destroy();
+          currentChart = null;
+        }
+      }
+
+      function baseChartOptions(){
+        // Keep text readable on dark background
+        return {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: "rgba(255,255,255,0.85)" } },
+            tooltip: { enabled: true }
+          },
+          scales: {
+            x: { ticks: { color: "rgba(255,255,255,0.75)" }, grid: { color: "rgba(255,255,255,0.08)" } },
+            y: { ticks: { color: "rgba(255,255,255,0.75)" }, grid: { color: "rgba(255,255,255,0.08)" } }
+          }
+        };
+      }
+
+      function renderBusiestAirportsChart(data){
+  // Use the fields your API actually sends: name + airport_id (+ optional city/state)
+  const labels = data.map(d => {
+    const name = d.name?.trim();
+    const id = d.airport_id ?? "";
+    const city = d.city?.trim();
+    const state = d.state?.trim();
+
+    // nice readable label: "Los Angeles Intl (LAX) • Los Angeles, CA"
+    const left = name ? `${name} (${id})` : String(id || "Unknown");
+    const right = (city || state) ? ` • ${[city, state].filter(Boolean).join(", ")}` : "";
+    return left + right;
+  });
+
+  const traffic = data.map(d => d.totalTraffic ?? 0);
+
+  const ctx = document.getElementById("chart");
+  destroyChart();
+  currentChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Total traffic (arrivals + departures)",
+        data: traffic,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      ...baseChartOptions(),
+      indexAxis: "y"
+    }
+  });
+}
+
+
+      function renderDelayByCarrierChart(data) {
+      const labels = data.map(d =>
+        (d.carrier ?? d.Carrier ?? d._id ?? "").toString().trim() || "Unknown"
+      );
+
+      const avgArr = data.map(d => Number(d.avgArrDelay ?? d.avgArrivalDelay ?? 0));
+      const avgDep = data.map(d => Number(d.avgDepDelay ?? d.avgDepartureDelay ?? 0));
+
+      const ctx = document.getElementById("chart");
+      destroyChart();
+
+      currentChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Avg Arrival Delay (min)", data: avgArr, borderWidth: 1 },
+            { label: "Avg Departure Delay (min)", data: avgDep, borderWidth: 1 }
+          ]
+        },
+        options: {
+          ...baseChartOptions()
+        }
+      });
+  }
+
+
+      function renderTopRoutesChart(data) {
+  const getOrigin = (d) =>
+    d.originAirport?.name ??
+    d.origin?.name ??
+    d.originName ??
+    d.OriginAirportName ??
+    null;
+
+  const getDest = (d) =>
+    d.destAirport?.name ??
+    d.destinationAirport?.name ??
+    d.dest?.name ??
+    d.destination?.name ??
+    d.destName ??
+    d.DestAirportName ??
+    null;
+
+  const getOriginId = (d) =>
+    d.originAirportID ?? d.OriginAirportID ?? d.origin_id ?? d.origin ?? d._id?.origin ?? "";
+
+  const getDestId = (d) =>
+    d.destAirportID ?? d.DestAirportID ?? d.dest_id ?? d.dest ?? d._id?.dest ?? "";
+
+  const labels = data.map(d => {
+    const oName = (getOrigin(d) || "").toString().trim();
+    const dName = (getDest(d) || "").toString().trim();
+    const oId = getOriginId(d);
+    const deId = getDestId(d);
+
+    const left = oName ? `${oName} (${oId})` : String(oId || "Unknown origin");
+    const right = dName ? `${dName} (${deId})` : String(deId || "Unknown dest");
+    return `${left} → ${right}`;
+  });
+
+  const flights = data.map(d => Number(d.flights ?? d.count ?? 0));
+
+  const ctx = document.getElementById("chart");
+  destroyChart();
+
+  currentChart = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label: "Flights",
+        data: flights,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      ...baseChartOptions(),
+      indexAxis: "y"
+    }
+  });
+}
+
+
+      async function loadBusiestAirports() {
+        document.getElementById("vizTitle").textContent = "Busiest Airports";
+        try{
+          const data = await fetchJSON("/api/busiest-airports?limit=10");
+          renderBusiestAirportsChart(data);
+          renderTable(data);
+        }catch(err){
+          setStatus(err.message || String(err), "error");
+          destroyChart();
+          document.getElementById("output").innerHTML = "<div class='hint'>Couldn’t load data.</div>";
+        }
+      }
+
+      async function loadDelayByCarrier() {
+        document.getElementById("vizTitle").textContent = "Delays by Carrier";
+        try{
+          const data = await fetchJSON("/api/delay-by-carrier");
+          renderDelayByCarrierChart(data);
+          renderTable(data);
+        }catch(err){
+          setStatus(err.message || String(err), "error");
+          destroyChart();
+          document.getElementById("output").innerHTML = "<div class='hint'>Couldn’t load data.</div>";
+        }
+      }
+
+      async function loadTopRoutes() {
+        document.getElementById("vizTitle").textContent = "Top Routes";
+        try{
+          const data = await fetchJSON("/api/top-routes?limit=10");
+          renderTopRoutesChart(data);
+          renderTable(data);
+        }catch(err){
+          setStatus(err.message || String(err), "error");
+          destroyChart();
+          document.getElementById("output").innerHTML = "<div class='hint'>Couldn’t load data.</div>";
+        }
+      }
+
+      // Load a default view on first paint
+      window.addEventListener('DOMContentLoaded', () => {
+        loadBusiestAirports();
+      });
+    </script>
+  </body>
+</html>
